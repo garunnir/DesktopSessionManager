@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>DesktopSessionManager.ico</ApplicationIcon>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <!-- Local builds stay 0.0.0 (update check off); releases pass /p:Version from the git tag. -->
     <Version>0.0.0</Version>
@@ -72,6 +73,7 @@
   <!-- Copied beside the EXE so `dotnet run` works; build.cmd places plugins in dist for publish. -->
   <ItemGroup>
     <Compile Remove="tests\**\*.cs" />
+    <EmbeddedResource Include="DesktopSessionManager.ico" LogicalName="DesktopSessionManager.AppIcon" />
     <InternalsVisibleTo Include="DesktopSessionManager.Tests" />
     <None Include="plugins\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
   </ItemGroup>

@@ -5,6 +5,22 @@ namespace DesktopSessionManager;
 
 public sealed partial class MainForm
 {
+    private Task RestoreEditorWindow(SavedWindow window) => RestoreEditorWindows([window]);
+
+    private async Task RestoreEditorWindows(List<SavedWindow> windows)
+    {
+        if (restoring || !apiReady || windows.Count == 0) return;
+        // Use the displayed placement, including unsaved edits, without letting retries mutate it.
+        var targets = ProfileStore.Clone(windows);
+        restoring = true; restore.Enabled = false; RebuildTray();
+        try
+        {
+            await RunRestore(targets, layoutOnly: false, exitOnSuccess: false);
+        }
+        catch (Exception ex) { Write("복원 실패: " + ex.Message); MessageBox.Show(this, ex.Message, "복원 실패"); }
+        finally { restoring = false; restore.Enabled = apiReady; RebuildTray(); }
+    }
+
     private async Task RestoreProfile(string? profile = null, bool quick = false, bool exitOnSuccess = true)
     {
         if (restoring || !apiReady) return;

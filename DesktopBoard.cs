@@ -72,6 +72,8 @@ internal sealed class DesktopBoard : Panel
 
     public event Action? Changed;
     public event Action<SavedWindow>? EditRequested;
+    public event Action<SavedWindow>? RestoreRequested;
+    public event Action<List<SavedWindow>>? RestoreDesktopRequested;
     public event Action? RemoveRequested;
     // Windows dropped from outside; the owner adds copies and applies the placement to each.
     public event Action<SavedWindow[], Action<SavedWindow>>? Dropped;
@@ -455,7 +457,13 @@ internal sealed class DesktopBoard : Panel
     protected override void OnMouseDoubleClick(MouseEventArgs e)
     {
         base.OnMouseDoubleClick(e);
-        if (e.Button == MouseButtons.Left && HitTest(e.Location).Window is { } w) EditRequested?.Invoke(w);
+        if (e.Button != MouseButtons.Left) return;
+        var (card, window) = HitTest(e.Location);
+        // Clear the pending drag before opening a modal restore dialog.
+        EndDrag();
+        if (window != null) RestoreRequested?.Invoke(window);
+        else if (card != null && card.Rows.Count > 0)
+            RestoreDesktopRequested?.Invoke(card.Rows.Select(row => row.Window).ToList());
     }
     protected override void OnKeyDown(KeyEventArgs e)
     {

@@ -243,6 +243,10 @@ public sealed partial class MainForm : Form
 
     public MainForm(bool windowsStartup = false)
     {
+        using (var iconStream = typeof(MainForm).Assembly.GetManifestResourceStream("DesktopSessionManager.AppIcon")!)
+            Icon = new System.Drawing.Icon(iconStream);
+        tray.Icon = Icon;
+        Disposed += (_, _) => Icon?.Dispose();
         Text="Desktop Session Manager — 가상 데스크톱별 저장/복원";
         if(Updates.Enabled) Text+=$" v{Updates.Current}";
 #if DEBUG
@@ -630,7 +634,7 @@ public sealed partial class MainForm : Form
         var top=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,WrapContents=true,Padding=new Padding(4)};
         top.Controls.AddRange([new Label{Text="프로필:",AutoSize=true,Margin=new Padding(3,7,3,0)},profiles,saveProfile,restore,createDesktops,liveToggle,updateLink]);
         liveToggle.Click+=(_,_)=>{ShowLiveWindows(livePanel.Panel2Collapsed);settings.ShowLiveWindows=!livePanel.Panel2Collapsed;SaveSettings();};
-        var hint=new Label{Text="[현재 창 추가]로 열린 창 목록을 펼쳐, 창을 데스크톱 카드의 화면 위에 끌어다 놓으세요. 놓은 데스크톱·모니터에 배치됩니다. 카드 제목을 끌면 데스크톱 순서가 바뀝니다.",
+        var hint=new Label{Text="프로필의 창을 더블클릭하면 해당 창만, 데스크톱 카드의 제목·빈 영역을 더블클릭하면 그 안의 모든 창을 복원합니다. [현재 창 추가]로 열린 창 목록을 펼쳐, 창을 데스크톱 카드의 화면 위에 끌어다 놓으세요. 놓은 데스크톱·모니터에 배치됩니다. 카드 제목을 끌면 데스크톱 순서가 바뀝니다.",
             AutoSize=true,ForeColor=System.Drawing.SystemColors.GrayText,Margin=new Padding(8,0,8,6),MaximumSize=new System.Drawing.Size(560,0)};
         string[] columns=["프로그램","창 제목","데스크톱","창 위치/크기","프로젝트 경로"]; int[] widths=[110,200,100,140,200];
         for(int i=0;i<columns.Length;i++) editor.Columns.Add(columns[i],widths[i]);
@@ -639,13 +643,19 @@ public sealed partial class MainForm : Form
         var bottom=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,WrapContents=true,Padding=new Padding(4)};
         var editSaved=new Button{Text="선택 편집",Width=90}; editSaved.Click+=(_,_)=>EditSelected();
         var refreshSaved=new Button{Text="현재 배치로 갱신",Width=135}; refreshSaved.Click+=(_,_)=>UpdateFromCurrent();
-        editor.DoubleClick+=(_,_)=>EditSelected();
+        editor.MouseDoubleClick+=async (_,e)=>
+        {
+            if(e.Button==MouseButtons.Left && editor.GetItemAt(e.X,e.Y)?.Tag is SavedWindow w)
+                await RestoreEditorWindow(w);
+        };
         bottom.Controls.AddRange([editSaved,refreshSaved,remove,openJson]);
         var panel=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=5};
         panel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); panel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         panel.RowStyles.Add(new RowStyle(SizeType.Percent,100)); panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         board.Changed+=()=>{editorDirty=true;FillEditor();};
         board.EditRequested+=w=>EditWindow(w); board.RemoveRequested+=RemoveFromEditor;
+        board.RestoreRequested+=async w=>await RestoreEditorWindow(w);
+        board.RestoreDesktopRequested+=async targets=>await RestoreEditorWindows(targets);
         board.Dropped+=(dropped,place)=>AddToEditor(dropped,place); board.IssueOf=PathIssue;
         boardPage.Controls.Add(board); listPage.Controls.Add(editor);
         views.TabPages.AddRange([boardPage,listPage]);
